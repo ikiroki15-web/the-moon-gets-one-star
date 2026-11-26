@@ -16,22 +16,40 @@ import { fileURLToPath } from "node:url";
 const MAX_CHARS = 120;
 const OUTPUT_PATH = "/output/entry.txt";
 
+const USAGE = `Usage: node main.ts [--help]
+
+Reads the one-star review of the Moon from review.txt (next to this
+file) and writes it, unchanged, to ${OUTPUT_PATH}.
+
+Options:
+  --help, -h   Show this help and exit.`;
+
 function fail(message: string): never {
   console.error(`error: ${message}`);
   process.exit(1);
 }
 
 function main(): void {
+  // A help flag short-circuits everything: no file is read or written.
+  if (process.argv.slice(2).some((arg) => arg === "--help" || arg === "-h")) {
+    console.log(USAGE);
+    return;
+  }
+
   // review.txt sits next to this entrypoint in the repository.
   const here = dirname(fileURLToPath(import.meta.url));
   const reviewPath = join(here, "review.txt");
 
   let raw: string;
   try {
-    raw = readFileSync(reviewPath, "utf8");
+    // Decode strictly: invalid UTF-8 is an error, not silently replaced
+    // with U+FFFD, so a corrupt review.txt can never slip through.
+    raw = new TextDecoder("utf-8", { fatal: true }).decode(
+      readFileSync(reviewPath),
+    );
   } catch (error) {
     fail(
-      `could not read review.txt: ${
+      `could not read review.txt as UTF-8: ${
         error instanceof Error ? error.message : String(error)
       }`,
     );
